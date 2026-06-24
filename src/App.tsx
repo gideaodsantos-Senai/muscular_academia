@@ -230,6 +230,53 @@ export default function App() {
     exibirToast(`Pagamento registrado para ${cliente.nome}!`, 'sucesso');
   };
 
+  // Estornar Pagamento / Alterar para Pendente
+  const handleMarcarComoPendente = (cliente: Cliente) => {
+    const pagamentosDoCliente = pagamentos.filter(p => p.clienteId === cliente.id);
+    let novosPagamentos = [...pagamentos];
+    let dataUltimoPagamento = '';
+    let proximoVencimento = cliente.dataInicio;
+
+    if (pagamentosDoCliente.length > 0) {
+      const pagamentosOrdenados = [...pagamentosDoCliente].sort((a, b) => b.dataPagamento.localeCompare(a.dataPagamento));
+      const ultimoPag = pagamentosOrdenados[0];
+
+      novosPagamentos = pagamentos.filter(p => p.id !== ultimoPag.id);
+
+      if (pagamentosOrdenados.length > 1) {
+        const pagAnterior = pagamentosOrdenados[1];
+        dataUltimoPagamento = pagAnterior.dataPagamento;
+        proximoVencimento = calcularVencimento(pagAnterior.dataPagamento, pagAnterior.plano);
+      }
+    }
+
+    const novosClientes = clientes.map(c => {
+      if (c.id === cliente.id) {
+        return {
+          ...c,
+          statusPagamento: 'pendente' as const,
+          dataUltimoPagamento,
+          proximoVencimento,
+        };
+      }
+      return c;
+    });
+
+    salvarDados(novosClientes, novosPagamentos);
+
+    if (clienteSelecionado?.id === cliente.id) {
+      setClienteSelecionado({
+        ...clienteSelecionado,
+        statusPagamento: 'pendente',
+        dataUltimoPagamento,
+        proximoVencimento,
+      });
+    }
+
+    exibirToast(`Pagamento de ${cliente.nome} estornado com sucesso!`, 'sucesso');
+  };
+
+
   // Abrir confirmação de exclusão
   const handleAbrirExcluir = (cliente: Cliente) => {
     setClienteSelecionado(cliente);
@@ -578,6 +625,16 @@ export default function App() {
                                 Pagar
                               </button>
                             )}
+                            {aluno.statusPagamento === 'pago' && (
+                              <button 
+                                onClick={() => handleMarcarComoPendente(aluno)}
+                                className="px-2.5 py-1 text-xs font-semibold text-rose-400 hover:text-rose-300 border border-rose-500/30 hover:bg-rose-500/10 rounded transition"
+                                title="Estornar pagamento (marcar como pendente)"
+                              >
+                                Estornar
+                              </button>
+                            )}
+
                             <button 
                               onClick={() => handleVerDetalhes(aluno)}
                               className="p-1.5 text-gray-400 hover:text-white hover:bg-gray-800 rounded transition"
@@ -842,6 +899,18 @@ export default function App() {
                   Registrar Novo Pagamento
                 </button>
               )}
+
+              {/* Botão de Estornar se estiver pago */}
+              {clienteSelecionado.statusPagamento === 'pago' && (
+                <button
+                  onClick={() => handleMarcarComoPendente(clienteSelecionado)}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold rounded-xl transition shadow-lg shadow-rose-500/5"
+                >
+                  <AlertTriangle className="h-5 w-5 text-rose-400" />
+                  Estornar Pagamento (Mudar para Pendente)
+                </button>
+              )}
+
 
               {/* Tabela do Histórico */}
               <div>
